@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
-import '../home/home_page.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -34,7 +33,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     setState(() => _isLoading = true);
 
     await ref
-        .read(authStateProvider.notifier)
+        .read(authProvider.notifier)
         .register(
           email: _emailController.text.trim(),
           password: _passwordController.text,
@@ -43,38 +42,26 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           role: _selectedRole,
         );
 
-    // Give state time to update
-    await Future.delayed(const Duration(milliseconds: 100));
-
     if (mounted) {
       setState(() => _isLoading = false);
 
-      final authState = ref.read(authStateProvider);
+      final authState = ref.read(authProvider);
 
-      authState.when(
-        data: (user) {
-          if (user != null) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const HomePage()),
-            );
-          }
-        },
-        loading: () {},
-        error: (error, _) {
+      authState.maybeWhen(
+        error: (message) {
           // Extract user-friendly error message
           String errorMessage = 'Registration failed. Please try again.';
 
-          final errorStr = error.toString();
-          if (errorStr.contains('already exists') ||
-              errorStr.contains('duplicate') ||
-              errorStr.contains('409')) {
+          if (message.contains('already exists') ||
+              message.contains('duplicate') ||
+              message.contains('409')) {
             errorMessage = 'Email already registered. Please login instead.';
-          } else if (errorStr.contains('Network') ||
-              errorStr.contains('connection')) {
+          } else if (message.contains('Network') ||
+              message.contains('connection')) {
             errorMessage = 'Network error. Please check your connection';
-          } else if (errorStr.contains(':')) {
+          } else if (message.contains(':')) {
             // Try to extract message after colon (from ApiException)
-            errorMessage = errorStr.split(':').last.trim();
+            errorMessage = message.split(':').last.trim();
           }
 
           ScaffoldMessenger.of(context).showSnackBar(
@@ -84,6 +71,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               duration: const Duration(seconds: 4),
             ),
           );
+        },
+        orElse: () {
+          // Authenticated state - router will handle navigation
         },
       );
     }

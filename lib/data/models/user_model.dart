@@ -21,13 +21,13 @@ class UserModel {
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     // Safely access subscriptions
-    final subscriptions = json['subscriptions'];
-    final sellerSub = subscriptions is Map<String, dynamic>
-        ? subscriptions['seller']
-        : null;
-    final buyerSub = subscriptions is Map<String, dynamic>
-        ? subscriptions['buyer']
-        : null;
+    // final subscriptions = json['subscriptions'];
+    // final sellerSub = subscriptions is Map<String, dynamic>
+    //     ? subscriptions['seller']
+    //     : null;
+    // final buyerSub = subscriptions is Map<String, dynamic>
+    //     ? subscriptions['buyer']
+    //     : null;
 
     return UserModel(
       id: json['id'] as String,
@@ -36,12 +36,12 @@ class UserModel {
       phone: json['phone'] as String,
       role: json['role'] as String,
       avatarUrl: json['avatar_url'] as String?,
-      sellerSubscription: sellerSub is Map<String, dynamic>
-          ? SubscriptionInfo.fromJson(sellerSub)
-          : null,
-      buyerSubscription: buyerSub is Map<String, dynamic>
-          ? SubscriptionInfo.fromJson(buyerSub)
-          : null,
+      // sellerSubscription: sellerSub is Map<String, dynamic>
+      //     ? SubscriptionInfo.fromJson(sellerSub)
+      //     : null,
+      // buyerSubscription: buyerSub is Map<String, dynamic>
+      //     ? SubscriptionInfo.fromJson(buyerSub)
+      //     : null,
     );
   }
 

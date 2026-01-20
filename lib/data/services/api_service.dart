@@ -53,6 +53,21 @@ class ApiService {
     }
   }
 
+  Future<Response> postMultipart(
+    String path, {
+    required Map<String, dynamic> data,
+    bool requiresAuth = false,
+  }) async {
+    if (requiresAuth) await _addAuthHeader();
+
+    try {
+      final formData = FormData.fromMap(data);
+      return await _dio.post(path, data: formData);
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Future<Response> patch(
     String path, {
     dynamic data,

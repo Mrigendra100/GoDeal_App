@@ -10,13 +10,13 @@ https://your-domain.com/api (production)
 
 ## Authentication
 
-All authenticated endpoints require a Bearer token in the Authorization header:
+All authenticated endpoints require a Supabase Bearer token in the Authorization header:
 
 ```
 Authorization: Bearer <access_token>
 ```
 
-Get the access token from the login/register response.
+Get the access token from the login/register response (`session.access_token`). This is a Supabase JWT token.
 
 ---
 
@@ -41,22 +41,23 @@ Create a new user account.
 **Response:** `201 Created`
 ```json
 {
-  "success": true,
-  "data": {
-    "user": {
-      "id": "uuid",
-      "email": "user@example.com",
-      "name": "John Doe",
-      "phone": "9876543210",
-      "role": "buyer"
-    },
-    "session": {
-      "access_token": "eyJhbGc...",
-      "refresh_token": "..."
-    }
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "phone": "9876543210",
+    "role": "buyer"
+  },
+  "session": {
+    "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "expires_in": 3600,
+    "token_type": "bearer"
   }
 }
 ```
+
+> Note: Use `session.access_token` as the Bearer token for authenticated requests.
 
 ---
 
@@ -76,22 +77,23 @@ Authenticate existing user.
 **Response:** `200 OK`
 ```json
 {
-  "success": true,
-  "data": {
-    "user": {
-      "id": "uuid",
-      "email": "user@example.com",
-      "name": "John Doe",
-      "phone": "9876543210",
-      "role": "buyer"
-    },
-    "session": {
-      "access_token": "eyJhbGc...",
-      "refresh_token": "..."
-    }
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "phone": "9876543210",
+    "role": "buyer"
+  },
+  "session": {
+    "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "expires_in": 3600,
+    "token_type": "bearer"
   }
 }
 ```
+
+> Note: Use `session.access_token` as the Bearer token for authenticated requests.
 
 ---
 
@@ -246,99 +248,282 @@ Authorization: Bearer <access_token>
 
 ## 🎫 Listing Endpoints
 
-### Search Listings
-Search for listings based on location.
+> **⚠️ IMPORTANT:** All listing endpoints now require authentication. Images are stored in a **private bucket** and returned as **time-limited signed URLs** (valid for 1 hour).
 
-**Endpoint:** `GET /api/listings`
+### Get All Categories
+Get available event categories for creating listings.
 
-**Query Parameters:**
-- `latitude` (required): User's latitude
-- `longitude` (required): User's longitude
-- `radius_km` (optional, default: 50): Search radius in km
-- `category` (optional): Filter by category (concert, sports, theater, movie, other)
-- `limit` (optional, default: 20): Results per page
-- `offset` (optional, default: 0): Pagination offset
-
-**Example:**
-```
-GET /api/listings?latitude=28.6139&longitude=77.2090&radius_km=25&category=concert&limit=10
-```
-
-**Response:** `200 OK`
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "listing_uuid",
-      "seller": {
-        "id": "seller_uuid",
-        "name": "John Seller"
-      },
-      "category": "concert",
-      "event_name": "Arijit Singh Live",
-      "description": "2 premium tickets",
-      "price": 2500,
-      "original_price": 3000,
-      "quantity": 2,
-      "location": {
-        "latitude": 28.5494,
-        "longitude": 77.2501
-      },
-      "location_name": "Thyagaraj Stadium, Delhi",
-      "radius_km": 10,
-      "event_date": "2026-02-20T18:00:00Z",
-      "ticket_image_url": null,
-      "status": "active",
-      "distance_km": 8.3,
-      "created_at": "2026-01-15T10:00:00Z"
-    }
-  ]
-}
-```
-
----
-
-### Create Listing
-Create a new event listing.
-
-**Endpoint:** `POST /api/listings`
+**Endpoint:** `GET /api/listings/categories`
 
 **Headers:**
 ```
 Authorization: Bearer <access_token>
 ```
 
-**Request Body:**
+**Response:** `200 OK`
+```json
+[
+  {
+    "id": "c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d",
+    "name": "Concert",
+    "slug": "concert",
+    "description": "Music concerts and live performances",
+    "icon": "🎵",
+    "is_active": true,
+    "display_order": 1
+  },
+  {
+    "id": "f8c4e1b2-6f1c-4d2a-9e3b-4c5d6e7f8g9h",
+    "name": "Sports",
+    "slug": "sports",
+    "description": "Sports events and matches",
+    "icon": "⚽",
+    "is_active": true,
+    "display_order": 2
+  }
+]
+```
+
+---
+
+### Get Category by ID
+Get details of a specific category.
+
+**Endpoint:** `GET /api/listings/categories/:id`
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:** `200 OK`
 ```json
 {
-  "category": "concert",
-  "event_name": "Coldplay India Tour 2026",
-  "description": "2 VIP tickets, row 5",
-  "price": 15000,
-  "original_price": 18000,
-  "quantity": 2,
-  "latitude": 19.0760,
-  "longitude": 72.8777,
-  "location_name": "DY Patil Stadium, Mumbai",
-  "radius_km": 15,
-  "event_date": "2026-03-15T19:00:00Z",
-  "expires_at": "2026-03-14T18:00:00Z"
+  "id": "c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d",
+  "name": "Concert",
+  "slug": "concert",
+  "description": "Music concerts and live performances",
+  "icon": "🎵",
+  "is_active": true,
+  "display_order": 1
 }
+```
+
+---
+
+### Get Listings by Category
+Get all listings for a specific category.
+
+**Endpoint:** `GET /api/listings/categories/:id/listings`
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+- `limit` (optional, default: 20): Results per page
+- `offset` (optional, default: 0): Pagination offset
+
+**Example:**
+```
+GET /api/listings/categories/c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d/listings?limit=10&offset=0
+```
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "id": "listing_uuid",
+    "event_name": "Coldplay India Tour 2026",
+    "price": 15000,
+    "category_id": "c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d",
+    "image_urls": [
+      "https://...supabase.co/storage/v1/object/sign/listing-images/.../image_0.jpg?token=xxx&exp=1737500000",
+      "https://...supabase.co/storage/v1/object/sign/listing-images/.../image_1.png?token=yyy&exp=1737500000"
+    ],
+    "seller": {
+      "id": "seller_uuid",
+      "name": "John Seller"
+    },
+    "category": {
+      "id": "c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d",
+      "name": "Concert",
+      "slug": "concert",
+      "icon": "🎵"
+    },
+    "created_at": "2026-01-20T10:00:00Z"
+  }
+]
+```
+
+> **Note:** Signed URLs expire after 1 hour. If displaying images after that time, re-fetch the listing to get fresh signed URLs.
+
+---
+
+### Search Listings
+Search for listings based on location.
+
+**Endpoint:** `GET /api/listings`
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+- `latitude` (required): User's latitude
+- `longitude` (required): User's longitude
+- `radius_km` (optional, default: 50): Search radius in km
+- `search` (optional): Search by event name (case-insensitive, partial match)
+- `category` (optional): Filter by category slug (concert, sports, theater, movie, other)
+- `limit` (optional, default: 20): Results per page
+- `offset` (optional, default: 0): Pagination offset
+
+**Examples:**
+```
+# Search by location only
+GET /api/listings?latitude=28.6139&longitude=77.2090&radius_km=25
+
+# Search by location and event name
+GET /api/listings?latitude=28.6139&longitude=77.2090&search=Coldplay
+
+# Search by location, category, and event name
+GET /api/listings?latitude=28.6139&longitude=77.2090&category=concert&search=Arijit&limit=10
+```
+
+**Response:** `200 OK`
+```json
+[
+  {
+    "id": "listing_uuid",
+    "seller": {
+      "id": "seller_uuid",
+      "name": "John Seller"
+    },
+    "category_id": "c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d",
+    "event_name": "Arijit Singh Live",
+    "description": "2 premium tickets",
+    "price": 2500,
+    "original_price": 3000,
+    "quantity": 2,
+    "location": {
+      "latitude": 28.5494,
+      "longitude": 77.2501
+    },
+    "location_name": "Thyagaraj Stadium, Delhi",
+    "radius_km": 10,
+    "event_date": "2026-02-20T18:00:00Z",
+    "ticket_image_url": "https://...supabase.co/storage/v1/object/sign/listing-images/.../image_0.jpg?token=xxx&exp=1737500000",
+    "image_urls": [
+      "https://...supabase.co/storage/v1/object/sign/listing-images/.../image_0.jpg?token=xxx&exp=1737500000",
+      "https://...supabase.co/storage/v1/object/sign/listing-images/.../image_1.png?token=yyy&exp=1737500000"
+    ],
+    "status": "active",
+    "distance_km": 8.3,
+    "created_at": "2026-01-15T10:00:00Z"
+  }
+]
+```
+
+> **Note:** All image URLs are signed URLs that expire after 1 hour. Re-fetch to get fresh URLs if needed.
+
+---
+
+### Get All Listings
+Get all active listings without location requirement.
+
+**Endpoint:** `GET /api/listings/all`
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+- `category` (optional): Filter by category slug (concert, sports, theater, movie, other)
+- `limit` (optional, default: 20): Results per page
+- `offset` (optional, default: 0): Pagination offset
+
+**Example:**
+```
+GET /api/listings/all?category=concert&limit=10
+```
+
+**Response:** `200 OK`
+*(Same structure as Search Listings, but without `distance_km` field)*
+
+> **Note:** Results are sorted by most recent first. This endpoint doesn't require location parameters, making it ideal for browse/explore pages.
+
+---
+
+### Create Listing
+Create a new event listing with up to 4 ticket images.
+
+**Endpoint:** `POST /api/listings`
+
+**Headers:**
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Request Body (multipart/form-data):**
+- `category_id` (required): UUID of the category (get from `/api/listings/categories`)
+- `event_name` (required): Name of the event
+- `description` (optional): Description of the tickets
+- `price` (required): Selling price
+- `original_price` (optional): Original ticket price
+- `quantity` (optional, default: 1): Number of tickets
+- `latitude` (required): Event latitude
+- `longitude` (required): Event longitude
+- `location_name` (optional): Venue name
+- `radius_km` (optional, default: 5): Search radius
+- `event_date` (required): Event date & time (ISO 8601)
+- `expires_at` (required): When the listing expires
+- `images` (optional): Up to 4 ticket image files (JPG/PNG/WEBP, max 5MB each)
+
+> **⚠️ BREAKING CHANGE:** `category` (enum) has been replaced with `category_id` (UUID). You must first fetch categories and use the category's `id`.
+
+**cURL Example:**
+```bash
+curl -X POST http://localhost:4001/api/listings \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -F "images=@/path/to/image1.jpg" \
+  -F "images=@/path/to/image2.png" \
+  -F "images=@/path/to/image3.webp" \
+  -F "category_id=c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d" \
+  -F "event_name=Coldplay India Tour" \
+  -F "price=15000" \
+  -F "latitude=19.076" \
+  -F "longitude=72.8777" \
+  -F "event_date=2026-03-15T19:00:00Z" \
+  -F "expires_at=2026-03-14T18:00:00Z"
 ```
 
 **Response:** `201 Created`
 ```json
 {
-  "success": true,
-  "data": {
-    "id": "listing_uuid"
-  }
+  "id": "listing_uuid",
+  "image_urls": [
+    "https://...supabase.co/.../listing-images/user-id/listing-id/image_0_1737380000.jpg",
+    "https://...supabase.co/.../listing-images/user-id/listing-id/image_1_1737380001.png",
+    "https://...supabase.co/.../listing-images/user-id/listing-id/image_2_1737380002.webp"
+  ],
+  "ticket_image_url": "https://...supabase.co/.../listing-images/user-id/listing-id/image_0_1737380000.jpg"
 }
 ```
 
+> **Notes:**
+> - `image_urls`: Array containing all uploaded image URLs
+> - `ticket_image_url`: First image URL (for backward compatibility)
+> - Images are stored in **private** Supabase Storage under: `listing-images/{userId}/{listingId}/`
+> - When fetching listings, images will be returned as signed URLs
+
 **Errors:**
 - `403 Quota Exceeded` - User has reached their listing limit
+- `400 Bad Request` - Invalid image format, file too large, or too many images (max 4)
+- `404 Category Not Found` - Invalid category_id
 
 ---
 
@@ -347,8 +532,13 @@ Get full details of a specific listing.
 
 **Endpoint:** `GET /api/listings/:id`
 
+**Headers:**
+```
+Authorization: Bearer <access_token>
+```
+
 **Response:** `200 OK`
-*(Same structure as search results, but single object)*
+*(Same structure as search results, but single object with signed URLs)*
 
 ---
 
@@ -401,20 +591,22 @@ Authorization: Bearer <access_token>
 
 **Response:** `200 OK`
 ```json
-{
-  "success": true,
-  "data": [
-    {
-      "id": "listing_uuid",
-      "category": "concert",
-      "event_name": "Coldplay India Tour 2026",
-      "status": "active",
-      "interests_count": 5,
-      ...
-    }
-  ]
-}
+[
+  {
+    "id": "listing_uuid",
+    "category_id": "c7b3d8e0-5e0b-4b0f-8b3a-3b9f4b3d3b3d",
+    "event_name": "Coldplay India Tour 2026",
+    "status": "active",
+    "image_urls": [
+      "https://...supabase.co/storage/v1/object/sign/listing-images/...?token=xxx&exp=1737500000"
+    ],
+    "interests_count": 5,
+    "created_at": "2026-01-20T10:00:00Z"
+  }
+]
 ```
+
+> **Note:** All image URLs in listings are signed URLs valid for 1 hour.
 
 ---
 

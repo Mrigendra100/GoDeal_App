@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -14,18 +15,35 @@ class DiscoverPage extends ConsumerStatefulWidget {
 }
 
 class _DiscoverPageState extends ConsumerState<DiscoverPage> {
-  final List<String> categories = [
-    'All',
-    'Concerts',
-    'Sports',
-    'Theater',
-    'Movie',
-  ];
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String query) {
+    // Cancel previous timer
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+
+    // Start new timer for debouncing
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      ref.read(searchQueryProvider.notifier).state = query;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final selectedCategory = ref.watch(selectedCategoryProvider);
-    final listingsAsync = ref.watch(listingsProvider);
+    final selectedCategoryId = ref.watch(selectedCategoryIdProvider);
+    final searchQuery = ref.watch(searchQueryProvider);
+    final isSearching = searchQuery.trim().isNotEmpty;
+    final searchResultsAsync = ref.watch(searchResultsProvider);
+    final hotDealsAsync = ref.watch(hotDealsProvider);
+    final currentPage = ref.watch(hotDealsPageProvider);
+    final limit = ref.watch(hotDealsLimitProvider);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -51,7 +69,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Find tickets near you',
+                              'Find the best ticket deals',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -103,122 +121,383 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    // Location
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on_outlined, size: 16),
-                        const SizedBox(width: 4),
-                        Text(
-                          'New York, NY • 10 mi radius',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    // Search bar
+                    // Search bar with modern design
                     TextField(
+                      controller: _searchController,
+                      onChanged: _onSearchChanged,
                       decoration: InputDecoration(
                         hintText: 'Search events, artists, venues...',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: const Icon(Icons.tune),
+                        prefixIcon: Icon(
+                          Icons.search,
+                          color: AppTheme.primaryBlue.withOpacity(0.7),
+                        ),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(
+                                  Icons.clear,
+                                  color: Colors.grey.shade600,
+                                ),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  ref.read(searchQueryProvider.notifier).state =
+                                      '';
+                                },
+                              )
+                            : Icon(Icons.tune, color: Colors.grey.shade600),
                         filled: true,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Colors.grey.withOpacity(0.2),
+                            width: 1,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: AppTheme.primaryBlue,
+                            width: 2,
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    // Category chips
-                    SizedBox(
-                      height: 40,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: categories.length,
-                        itemBuilder: (context, index) {
-                          final category = categories[index];
-                          final isAll = category == 'All';
-                          final categoryValue = isAll
-                              ? null
-                              : category.toLowerCase();
-                          final isSelected = selectedCategory == categoryValue;
+                    // Category chips - Fetch from backend
+                    Consumer(
+                      builder: (context, ref, child) {
+                        final categoriesAsync = ref.watch(categoriesProvider);
 
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Row(
-                                mainAxisSize: MainAxisSize.min,
+                        return categoriesAsync.when(
+                          data: (categories) {
+                            // Filter active categories and sort
+                            final activeCategories =
+                                categories
+                                    .where((cat) => cat.isActive!)
+                                    .toList()
+                                  ..sort(
+                                    (a, b) => a.displayOrder!.compareTo(
+                                      b.displayOrder!,
+                                    ),
+                                  );
+
+                            return SizedBox(
+                              height: 40,
+                              child: ListView(
+                                scrollDirection: Axis.horizontal,
                                 children: [
-                                  if (index == 0)
-                                    const Icon(Icons.apps, size: 16),
-                                  if (index == 0) const SizedBox(width: 4),
-                                  Text(category),
+                                  // "All" category chip
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: ChoiceChip(
+                                      label: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.apps, size: 16),
+                                          SizedBox(width: 4),
+                                          Text('All'),
+                                        ],
+                                      ),
+                                      selected: selectedCategoryId == null,
+                                      onSelected: (selected) {
+                                        ref
+                                                .read(
+                                                  selectedCategoryIdProvider
+                                                      .notifier,
+                                                )
+                                                .state =
+                                            null;
+                                        ref
+                                                .read(
+                                                  selectedCategoryProvider
+                                                      .notifier,
+                                                )
+                                                .state =
+                                            null;
+                                        ref
+                                                .read(
+                                                  hotDealsPageProvider.notifier,
+                                                )
+                                                .state =
+                                            0;
+                                      },
+                                      selectedColor: AppTheme.primaryBlue,
+                                      backgroundColor: Theme.of(
+                                        context,
+                                      ).cardColor,
+                                      labelStyle: TextStyle(
+                                        color: selectedCategoryId == null
+                                            ? Colors.white
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                  // Backend categories
+                                  ...activeCategories.map((category) {
+                                    final isSelected =
+                                        selectedCategoryId == category.id;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: ChoiceChip(
+                                        label: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (category.icon != null)
+                                              Text(category.icon!),
+                                            if (category.icon != null)
+                                              const SizedBox(width: 4),
+                                            Text(category.name),
+                                          ],
+                                        ),
+                                        selected: isSelected,
+                                        onSelected: (selected) {
+                                          ref
+                                                  .read(
+                                                    selectedCategoryIdProvider
+                                                        .notifier,
+                                                  )
+                                                  .state =
+                                              category.id;
+                                          // Keep slug for backward compatibility
+                                          ref
+                                                  .read(
+                                                    selectedCategoryProvider
+                                                        .notifier,
+                                                  )
+                                                  .state =
+                                              category.slug;
+                                          ref
+                                                  .read(
+                                                    hotDealsPageProvider
+                                                        .notifier,
+                                                  )
+                                                  .state =
+                                              0;
+                                        },
+                                        selectedColor: AppTheme.primaryBlue,
+                                        backgroundColor: Theme.of(
+                                          context,
+                                        ).cardColor,
+                                        labelStyle: TextStyle(
+                                          color: isSelected
+                                              ? Colors.white
+                                              : null,
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
                                 ],
                               ),
-                              selected: isSelected,
-                              onSelected: (selected) {
-                                ref
-                                        .read(selectedCategoryProvider.notifier)
-                                        .state =
-                                    categoryValue;
-                              },
-                              selectedColor: AppTheme.primaryBlue,
-                              backgroundColor: Theme.of(context).cardColor,
-                              labelStyle: TextStyle(
-                                color: isSelected ? Colors.white : null,
+                            );
+                          },
+                          loading: () => const SizedBox(
+                            height: 40,
+                            child: Center(
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                          error: (error, stack) => SizedBox(
+                            height: 40,
+                            child: Center(
+                              child: Text(
+                                'Failed to load categories',
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
             ),
-            // Hot Deals Section
+            // Section Title
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Hot Deals',
+                      isSearching ? 'Search Results' : 'Hot Deals',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    TextButton(onPressed: () {}, child: const Text('See all')),
+                    if (!isSearching)
+                      Text(
+                        'Page ${currentPage + 1}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                   ],
                 ),
               ),
             ),
-            // Listings
-            listingsAsync.when(
-              data: (listings) {
-                if (listings.isEmpty) {
-                  return const SliverFillRemaining(
-                    child: Center(child: Text('No tickets found nearby')),
-                  );
-                }
+            // Listings - Show search results or hot deals
+            if (isSearching)
+              searchResultsAsync.when(
+                data: (listings) {
+                  if (listings.isEmpty) {
+                    return SliverFillRemaining(
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.search_off,
+                              size: 80,
+                              color: Colors.grey.shade400,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No results found',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Try adjusting your search or filters',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
 
-                return SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final listing = listings[index];
-                      return EventCard(listing: listing);
-                    }, childCount: listings.length),
+                  return SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final listing = listings[index];
+                        return EventCard(listing: listing);
+                      }, childCount: listings.length),
+                    ),
+                  );
+                },
+                loading: () => SliverFillRemaining(
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const CircularProgressIndicator(
+                          color: AppTheme.primaryBlue,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Searching nearby...',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              },
-              loading: () => const SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, stack) => SliverFillRemaining(
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 60,
+                          color: Colors.red.shade400,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading results',
+                          style: TextStyle(color: Colors.red.shade700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              hotDealsAsync.when(
+                data: (listings) {
+                  if (listings.isEmpty) {
+                    return const SliverFillRemaining(
+                      child: Center(child: Text('No hot deals available')),
+                    );
+                  }
+
+                  return SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final listing = listings[index];
+                        return EventCard(listing: listing);
+                      }, childCount: listings.length),
+                    ),
+                  );
+                },
+                loading: () => const SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, stack) => SliverFillRemaining(
+                  child: Center(child: Text('Error: $error')),
+                ),
               ),
-              error: (error, stack) => SliverFillRemaining(
-                child: Center(child: Text('Error: $error')),
+            // Pagination Controls - Only show when not searching
+            if (!isSearching)
+              hotDealsAsync.when(
+                data: (listings) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          ElevatedButton.icon(
+                            onPressed: currentPage > 0
+                                ? () {
+                                    ref
+                                        .read(hotDealsPageProvider.notifier)
+                                        .state--;
+                                  }
+                                : null,
+                            icon: const Icon(Icons.arrow_back),
+                            label: const Text('Previous'),
+                          ),
+                          Text(
+                            'Showing ${currentPage * limit + 1}-${currentPage * limit + listings.length}',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: listings.length >= limit
+                                ? () {
+                                    ref
+                                        .read(hotDealsPageProvider.notifier)
+                                        .state++;
+                                  }
+                                : null,
+                            icon: const Icon(Icons.arrow_forward),
+                            label: const Text('Next'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                loading: () =>
+                    const SliverToBoxAdapter(child: SizedBox.shrink()),
+                error: (_, __) =>
+                    const SliverToBoxAdapter(child: SizedBox.shrink()),
               ),
-            ),
-            const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
           ],
         ),
       ),
@@ -246,9 +525,10 @@ class EventCard extends StatelessWidget {
                 height: 200,
                 width: double.infinity,
                 color: Colors.grey.shade300,
-                child: listing.ticketImageUrl != null
+                child:
+                    listing.imageUrls != null && listing.imageUrls!.isNotEmpty
                     ? Image.network(
-                        listing.ticketImageUrl!,
+                        listing.imageUrls![0],
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) =>
                             const Center(child: Icon(Icons.image, size: 48)),
@@ -271,7 +551,7 @@ class EventCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                    listing.category,
+                    listing.category.name,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -408,6 +688,54 @@ class EventCard extends StatelessWidget {
                     Text(
                       '${listing.quantity == 1 ? '1 ticket' : '${listing.quantity} tickets'}',
                       style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // Action buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          // TODO: Implement reject functionality
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Deal rejected'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.close, size: 18),
+                        label: const Text('Reject'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                          side: const BorderSide(color: Colors.red),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          // TODO: Implement show interest functionality
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Interest shown in this deal!'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.favorite, size: 18),
+                        label: const Text('Show Interest'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryBlue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
                     ),
                   ],
                 ),

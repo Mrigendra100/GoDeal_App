@@ -15,7 +15,7 @@ class InterestRepository {
       requiresAuth: true,
     );
 
-    return response.data['data']['id'];
+    return response.data['id'];
   }
 
   Future<List<InterestModel>> getReceivedInterests() async {
@@ -24,7 +24,7 @@ class InterestRepository {
       requiresAuth: true,
     );
 
-    final List<dynamic> data = response.data['data'];
+    final List<dynamic> data = response.data;
     return data.map((json) => InterestModel.fromJson(json)).toList();
   }
 
@@ -34,7 +34,7 @@ class InterestRepository {
       requiresAuth: true,
     );
 
-    final List<dynamic> data = response.data['data'];
+    final List<dynamic> data = response.data;
     return data.map((json) => InterestModel.fromJson(json)).toList();
   }
 

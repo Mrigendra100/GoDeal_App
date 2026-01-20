@@ -1,6 +1,6 @@
 class ApiConstants {
   // Base URLs
-  static const String devBaseUrl = 'http://localhost:3000/api';
+  static const String devBaseUrl = 'http://10.0.2.2:4001/api';
   static const String prodBaseUrl = 'https://your-domain.com/api';
 
   // Use dev URL by default (change for production)
@@ -18,7 +18,13 @@ class ApiConstants {
 
   // Listing endpoints
   static const String listings = '/listings';
+  static const String allListings = '/listings/all';
   static const String myListings = '/listings/my-listings';
+  static const String categories = '/listings/categories';
+
+  // Helper to build category-specific endpoints
+  static String categoryById(String id) => '$categories/$id';
+  static String categoryListings(String id) => '$categories/$id/listings';
 
   // Interest endpoints
   static const String interests = '/interests';

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
-import '../home/home_page.dart';
-import 'register_page.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -30,43 +29,31 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     setState(() => _isLoading = true);
 
     await ref
-        .read(authStateProvider.notifier)
+        .read(authProvider.notifier)
         .login(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
 
-    // Give state time to update
-    await Future.delayed(const Duration(milliseconds: 100));
-
     if (mounted) {
       setState(() => _isLoading = false);
 
-      final authState = ref.read(authStateProvider);
+      final authState = ref.read(authProvider);
 
-      authState.when(
-        data: (user) {
-          if (user != null) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => const HomePage()),
-            );
-          }
-        },
-        loading: () {},
-        error: (error, _) {
+      authState.maybeWhen(
+        error: (message) {
           // Extract user-friendly error message
           String errorMessage = 'Login failed. Please try again.';
 
-          final errorStr = error.toString();
-          if (errorStr.contains('Invalid credentials') ||
-              errorStr.contains('401')) {
+          if (message.contains('Invalid credentials') ||
+              message.contains('401')) {
             errorMessage = 'Invalid email or password';
-          } else if (errorStr.contains('Network') ||
-              errorStr.contains('connection')) {
+          } else if (message.contains('Network') ||
+              message.contains('connection')) {
             errorMessage = 'Network error. Please check your connection';
-          } else if (errorStr.contains(':')) {
+          } else if (message.contains(':')) {
             // Try to extract message after colon (from ApiException)
-            errorMessage = errorStr.split(':').last.trim();
+            errorMessage = message.split(':').last.trim();
           }
 
           ScaffoldMessenger.of(context).showSnackBar(
@@ -76,6 +63,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               duration: const Duration(seconds: 4),
             ),
           );
+        },
+        orElse: () {
+          // Authenticated state - router will handle navigation
         },
       );
     }
@@ -168,11 +158,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ),
                       TextButton(
                         onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const RegisterPage(),
-                            ),
-                          );
+                          context.push('/register');
                         },
                         child: const Text('Register'),
                       ),
